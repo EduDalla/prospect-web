@@ -7,6 +7,7 @@ import { STATUS_CAIXA_META, formatDateTimeBr } from '@/lib/formatters';
 import {
   ApiError,
   type CaixaEnvio,
+  type CaixaEnvioResponse,
   type Criptografia,
   type DataResponse,
   type SalvarCaixaEnvioPayload,
@@ -83,7 +84,7 @@ export default function CaixaDeEnvioPage() {
 
   const buscarCaixa = useCallback(async (): Promise<CaixaEnvio | null> => {
     try {
-      const res = await apiFetch<DataResponse<CaixaEnvio>>('/perfil/caixa-de-envio');
+      const res = await apiFetch<CaixaEnvioResponse>('/perfil/caixa-de-envio');
       return res.data;
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) return null;

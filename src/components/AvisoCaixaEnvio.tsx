@@ -3,26 +3,30 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
-import { ApiError, type CaixaEnvio, type DataResponse } from '@/types/api';
+import { ApiError, type CaixaEnvio, type CaixaEnvioResponse } from '@/types/api';
 
 type Estado =
   | { tipo: 'carregando' }
   | { tipo: 'sem_caixa' }
+  | { tipo: 'modo_dev' }
   | { tipo: 'caixa'; caixa: CaixaEnvio }
   | { tipo: 'erro' };
 
 /**
  * Sem caixa verificada, aprovar o envio só marca os e-mails como aprovados e
- * nada vai para a fila (ADR 0018). Avisa antes de o usuário aprovar.
+ * nada vai para a fila (ADR 0018). Avisa antes de o usuário aprovar. Com a API
+ * em modo de desenvolvimento (ADR 0029) o envio vai ao Mailpit e não há aviso.
  */
 export function AvisoCaixaEnvio() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
 
   useEffect(() => {
     let ativo = true;
-    apiFetch<DataResponse<CaixaEnvio>>('/perfil/caixa-de-envio')
+    apiFetch<CaixaEnvioResponse>('/perfil/caixa-de-envio')
       .then((res) => {
-        if (ativo) setEstado({ tipo: 'caixa', caixa: res.data });
+        if (!ativo) return;
+        if (res.meta?.modo_dev) setEstado({ tipo: 'modo_dev' });
+        else if (res.data) setEstado({ tipo: 'caixa', caixa: res.data });
       })
       .catch((err) => {
         if (!ativo) return;
@@ -33,7 +37,7 @@ export function AvisoCaixaEnvio() {
     };
   }, []);
 
-  if (estado.tipo === 'carregando' || estado.tipo === 'erro') return null;
+  if (estado.tipo === 'carregando' || estado.tipo === 'erro' || estado.tipo === 'modo_dev') return null;
   if (estado.tipo === 'caixa' && estado.caixa.status === 'verificada') return null;
 
   const mensagem =

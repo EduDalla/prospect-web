@@ -134,6 +134,11 @@ export interface CaixaEnvio {
   atualizado_em: string | null;
 }
 
+export interface CaixaEnvioResponse {
+  data: CaixaEnvio | null;
+  meta?: { modo_dev: boolean };
+}
+
 export interface SalvarCaixaEnvioPayload {
   email_remetente: string;
   nome_remetente: string | null;
