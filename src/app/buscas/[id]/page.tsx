@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { AvisoCaixaEnvio } from '@/components/AvisoCaixaEnvio';
+import { EditarContatos } from '@/components/EditarContatos';
 import { PainelResultadoManual } from '@/components/PainelResultadoManual';
 import { apiFetch, fetchBuscaComEtag } from '@/lib/api';
 import {
@@ -238,6 +239,23 @@ export default function BuscaDetalhePage() {
       );
     } finally {
       setSubmittingSelecao(false);
+    }
+  }
+
+  async function handleVoltarRevisao() {
+    setActionError(null);
+    try {
+      const res = await apiFetch<DataResponse<Busca>>(`/buscas/${buscaId}/revisao`, {
+        method: 'POST',
+      });
+      etagRef.current = null;
+      setEmpresasCarregadas(null);
+      setEmailsCarregados(false);
+      setBusca(res.data);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.message : 'Não foi possível voltar para a revisão.',
+      );
     }
   }
 
@@ -493,8 +511,8 @@ export default function BuscaDetalhePage() {
                     const emailContato = extractEmailContato(item.empresa?.contatos ?? null);
 
                     return (
+                      <div key={item.id}>
                       <label
-                        key={item.id}
                         className={`flex items-start gap-4 p-4 cursor-pointer transition-colors ${
                           checked ? 'bg-indigo-50/40' : 'hover:bg-slate-50'
                         }`}
@@ -536,6 +554,14 @@ export default function BuscaDetalhePage() {
                           </div>
                         </div>
                       </label>
+                      <EditarContatos
+                        buscaId={buscaId}
+                        item={item}
+                        onSalvo={(salva) =>
+                          setEmpresas((atual) => atual.map((e) => (e.id === salva.id ? salva : e)))
+                        }
+                      />
+                      </div>
                     );
                   })}
                 </div>
@@ -584,6 +610,15 @@ export default function BuscaDetalhePage() {
                   </p>
                 </div>
 
+                <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleVoltarRevisao}
+                  disabled={approvingEnvio}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  Voltar para revisão
+                </button>
                 <button
                   type="button"
                   onClick={handleAprovarEnvio}
@@ -592,6 +627,7 @@ export default function BuscaDetalhePage() {
                 >
                   {approvingEnvio ? 'Aprovando...' : 'Aprovar envio'}
                 </button>
+                </div>
               </div>
 
               {loadingEmails ? (
