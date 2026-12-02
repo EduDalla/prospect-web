@@ -5,6 +5,8 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { AvisoCaixaEnvio } from '@/components/AvisoCaixaEnvio';
+import { AvisoSemRascunhos } from '@/components/AvisoSemRascunhos';
+import { CampoComVariaveis } from '@/components/CampoComVariaveis';
 import { EditarContatos } from '@/components/EditarContatos';
 import { PainelResultadoManual } from '@/components/PainelResultadoManual';
 import { apiFetch, fetchBuscaComEtag } from '@/lib/api';
@@ -13,6 +15,7 @@ import {
   TIPO_SITE_LABEL,
   formatDateTimeBr,
 } from '@/lib/formatters';
+import { variaveisInvalidas } from '@/lib/variaveis';
 import {
   ApiError,
   type Busca,
@@ -243,6 +246,14 @@ export default function BuscaDetalhePage() {
   }
 
   async function handleVoltarRevisao() {
+    if (
+      emails.length > 0 &&
+      !window.confirm(
+        'Ao confirmar a seleção de novo, os rascunhos serão refeitos e as edições manuais serão perdidas. Continuar?',
+      )
+    ) {
+      return;
+    }
     setActionError(null);
     try {
       const res = await apiFetch<DataResponse<Busca>>(`/buscas/${buscaId}/revisao`, {
@@ -279,10 +290,14 @@ export default function BuscaDetalhePage() {
       setEmails((prev) =>
         prev.map((item) =>
           item.id === emailId
-            ? { ...item, assunto: res.data.assunto, corpo: res.data.corpo }
+            ? { ...res.data, empresa_nome: item.empresa_nome, achados: item.achados }
             : item,
         ),
       );
+      setDrafts((prev) => ({
+        ...prev,
+        [emailId]: { assunto: res.data.assunto, corpo: res.data.corpo },
+      }));
       setSavedEmailId(emailId);
     } catch (err) {
       setActionError(
@@ -295,7 +310,17 @@ export default function BuscaDetalhePage() {
     }
   }
 
+  const bloqueados = emails.filter((email) => email.bloqueado).length;
+
   async function handleAprovarEnvio() {
+    if (
+      bloqueados > 0 &&
+      !window.confirm(
+        `E-mails bloqueados: ${bloqueados}. Eles não serão enviados e não há como enviá-los depois. Aprovar os demais?`,
+      )
+    ) {
+      return;
+    }
     setApprovingEnvio(true);
     setActionError(null);
     try {
@@ -622,7 +647,7 @@ export default function BuscaDetalhePage() {
                 <button
                   type="button"
                   onClick={handleAprovarEnvio}
-                  disabled={approvingEnvio || emails.length === 0}
+                  disabled={approvingEnvio || emails.length === 0 || bloqueados === emails.length}
                   className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                 >
                   {approvingEnvio ? 'Aprovando...' : 'Aprovar envio'}
@@ -630,14 +655,19 @@ export default function BuscaDetalhePage() {
                 </div>
               </div>
 
+              {bloqueados > 0 && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-800">
+                  <strong>E-mails bloqueados: {bloqueados} de {emails.length}.</strong> Complete os dados que
+                  faltam para enviá-los.
+                </div>
+              )}
+
               {loadingEmails ? (
                 <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
                   Carregando rascunhos...
                 </div>
               ) : emails.length === 0 ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-                  Nenhum rascunho de e-mail disponível para esta busca.
-                </div>
+                <AvisoSemRascunhos tipo={busca.tipo_site === 'com_site' ? 'com_achados' : 'padrao'} />
               ) : (
                 emails.map((email) => {
                   const draft = drafts[email.id] ?? {
@@ -683,42 +713,37 @@ export default function BuscaDetalhePage() {
                         </div>
                       )}
 
-                      <div className="space-y-3">
-                        <div>
-                          <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Assunto
-                          </label>
-                          <input
-                            type="text"
-                            disabled={!isEditable}
-                            value={draft.assunto}
-                            onChange={(e) =>
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [email.id]: { ...draft, assunto: e.target.value },
-                              }))
-                            }
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 disabled:bg-slate-50 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                          />
+                      {isEditable && email.bloqueado && (
+                        <div className="rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
+                          <strong>Bloqueado.</strong>{' '}
+                          {email.variaveis_faltantes.length > 0 &&
+                            `Sem dado para: ${email.variaveis_faltantes.map((nome) => `{${nome}}`).join(', ')}. Escreva o valor no lugar e salve. Nas opções separadas por |, basta uma.`}
+                          {email.texto_longo && ' O texto ficou longo demais; encurte e salve.'}
                         </div>
+                      )}
 
-                        <div>
-                          <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Corpo do e-mail
-                          </label>
-                          <textarea
-                            rows={6}
-                            disabled={!isEditable}
-                            value={draft.corpo}
-                            onChange={(e) =>
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [email.id]: { ...draft, corpo: e.target.value },
-                              }))
-                            }
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 disabled:bg-slate-50 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                          />
-                        </div>
+                      <div className="space-y-3">
+                        <CampoComVariaveis
+                          label="Assunto"
+                          valor={draft.assunto}
+                          maximo={255}
+                          variaveis={email.variaveis}
+                          desabilitado={!isEditable}
+                          onChange={(valor) =>
+                            setDrafts((prev) => ({ ...prev, [email.id]: { ...draft, assunto: valor } }))
+                          }
+                        />
+                        <CampoComVariaveis
+                          label="Corpo do e-mail"
+                          valor={draft.corpo}
+                          linhas={6}
+                          maximo={10000}
+                          variaveis={email.variaveis}
+                          desabilitado={!isEditable}
+                          onChange={(valor) =>
+                            setDrafts((prev) => ({ ...prev, [email.id]: { ...draft, corpo: valor } }))
+                          }
+                        />
                       </div>
 
                       {isEditable && (
@@ -731,7 +756,11 @@ export default function BuscaDetalhePage() {
                           <button
                             type="button"
                             onClick={() => handleSalvarEmail(email.id)}
-                            disabled={savingEmailId === email.id}
+                            disabled={
+                              savingEmailId === email.id ||
+                              variaveisInvalidas(draft.assunto, email.variaveis).length > 0 ||
+                              variaveisInvalidas(draft.corpo, email.variaveis).length > 0
+                            }
                             className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                           >
                             {savingEmailId === email.id ? 'Salvando...' : 'Salvar rascunho'}

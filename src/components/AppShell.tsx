@@ -45,7 +45,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       href: '/configuracoes/caixa-de-envio',
       label: 'Caixa de envio',
-      active: pathname.startsWith('/configuracoes'),
+      active: pathname.startsWith('/configuracoes/caixa-de-envio'),
+    },
+    {
+      href: '/configuracoes/modelos-de-email',
+      label: 'Modelos de e-mail',
+      active: pathname.startsWith('/configuracoes/modelos-de-email'),
     },
   ];
 

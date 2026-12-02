@@ -90,13 +90,37 @@ export interface AchadoEmail {
   texto: string;
 }
 
+export type TipoModelo = 'padrao' | 'com_achados';
+
+export interface ModeloEmail {
+  tipo: TipoModelo;
+  assunto: string;
+  corpo: string;
+  assunto_max: number;
+  corpo_max: number;
+  variaveis: { nome: string; origem: string }[];
+  rascunhos_afetados: number;
+}
+
+export interface Remetente {
+  seu_nome: string;
+  nome_estudio: string;
+  instagram_estudio: string;
+  telefone_estudio: string;
+}
+
 export interface EmailRascunho {
   id: number;
   busca_empresa_id: number;
   destinatario: string;
   assunto: string;
   corpo: string;
+  tipo_modelo: TipoModelo;
   status: string;
+  bloqueado: boolean;
+  variaveis_faltantes: string[];
+  texto_longo: boolean;
+  variaveis: string[];
   erro: string | null;
   enviado_em: string | null;
   empresa_nome: string | null;
