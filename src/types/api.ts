@@ -8,7 +8,8 @@ export type StatusBusca =
   | 'enviando'
   | 'concluida'
   | 'falha'
-  | 'aguardando_resultado';
+  | 'aguardando_resultado'
+  | 'aguardando_achados';
 
 export type EtapaLead =
   | 'lead_possivel'

@@ -8,6 +8,7 @@ import { AvisoCaixaEnvio } from '@/components/AvisoCaixaEnvio';
 import { AvisoSemRascunhos } from '@/components/AvisoSemRascunhos';
 import { CampoComVariaveis } from '@/components/CampoComVariaveis';
 import { EditarContatos } from '@/components/EditarContatos';
+import { PainelAchadosManual } from '@/components/PainelAchadosManual';
 import { PainelResultadoManual } from '@/components/PainelResultadoManual';
 import { apiFetch, fetchBuscaComEtag } from '@/lib/api';
 import {
@@ -40,6 +41,11 @@ const ASYNC_POLL_STATUSES = new Set<StatusBusca>([
   'diagnosticando',
   'enviando',
 ]);
+
+/** A espera dos achados faz parte da etapa de diagnóstico (ADR 0035). */
+function etapaDoStepper(status: StatusBusca): StatusBusca {
+  return status === 'aguardando_achados' ? 'diagnosticando' : status;
+}
 
 function extractEmailContato(contatos: Record<string, unknown> | null): string | null {
   if (!contatos) return null;
@@ -182,7 +188,7 @@ export default function BuscaDetalhePage() {
 
   const activeStepIndex = useMemo(() => {
     if (!busca) return -1;
-    return STEPPER_STEPS.findIndex((s) => s.key === busca.status);
+    return STEPPER_STEPS.findIndex((s) => s.key === etapaDoStepper(busca.status));
   }, [busca]);
 
   function toggleEmpresa(id: number) {
@@ -394,7 +400,7 @@ export default function BuscaDetalhePage() {
             <ol className="flex items-center justify-between min-w-[640px] gap-2">
               {STEPPER_STEPS.map((step, index) => {
                 const isDone = activeStepIndex > index || busca.status === 'concluida';
-                const isCurrent = busca.status === step.key;
+                const isCurrent = etapaDoStepper(busca.status) === step.key;
 
                 return (
                   <li key={step.key} className="flex-1 flex items-center gap-2">
@@ -446,6 +452,15 @@ export default function BuscaDetalhePage() {
           {/* Busca de admin: prompt para rodar fora e JSON colado (ADR 0028) */}
           {busca.status === 'aguardando_resultado' && (
             <PainelResultadoManual buscaId={busca.id} onColado={carregarBusca} />
+          )}
+
+          {/* IS_DEV: prompt dos achados e JSON colado (ADR 0035) */}
+          {busca.status === 'aguardando_achados' && (
+            <PainelAchadosManual
+              buscaId={busca.id}
+              onColado={carregarBusca}
+              onVoltarRevisao={handleVoltarRevisao}
+            />
           )}
 
           {/* Status assíncronos com polling */}

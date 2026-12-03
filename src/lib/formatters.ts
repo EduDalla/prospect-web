@@ -42,6 +42,10 @@ export const STATUS_BUSCA_META: Record<
     label: 'Aguardando resultado',
     badgeClass: 'bg-orange-50 text-orange-700 border-orange-200',
   },
+  aguardando_achados: {
+    label: 'Aguardando achados',
+    badgeClass: 'bg-orange-50 text-orange-700 border-orange-200',
+  },
 };
 
 export const TIPO_SITE_LABEL: Record<TipoSite, string> = {
